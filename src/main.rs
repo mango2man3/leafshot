@@ -19,6 +19,7 @@ mod physics;
 mod physics_logic;
 mod rig;
 mod schem;
+mod screen;
 mod sky;
 mod sun;
 mod surface;
@@ -777,6 +778,7 @@ fn main() {
             if let Some(layer) = &atmosphere {
                 layer.draw(&scene, t, &mut pixels);
             }
+            screen::apply(&scene, t, &mut pixels);
             if let Some(z) = &mut scan {
                 z.finish(&mut pixels, frame);
             }
