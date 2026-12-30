@@ -1,5 +1,11 @@
 # Leafshot
 
+[![Leafshot in motion — character animation, shaders, water and TNT](media/preview.gif)](media/showcase.mp4)
+
+**[Watch the 30-second showcase](media/showcase.mp4)** · [Download MP4](media/showcase.mp4?raw=1)
+
+Watch a cabin build itself, a portrait knock over a player and a pool jump turn into a ragdoll collision. All nine scenes were rendered in Leafshot.
+
 A headless Rust animation renderer for Linux. Uses Leafish's model pass, texture-array sampling and light calculation. The four GLSL files are from https://github.com/Lea-fish/Leafish at 784d76f6836964c746621c506d0051b394d2d31f under LICENSE-MIT. Box emission and animation parsing were adapted from src/render/model.rs and src/render/mod.rs. The EGL host, scene format, keyframe playback, example pack and encoder pipeline are independent of the client.
 
 ## Render
