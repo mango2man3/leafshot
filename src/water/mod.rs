@@ -132,7 +132,7 @@ impl Water {
                 };
                 assert!((1..=240).contains(&hz));
                 Self {
-                    waves: waves::Waves::load(s),
+                    waves: waves::Waves::load(scene, s),
                     engine,
                     tick: 0,
                     hz,

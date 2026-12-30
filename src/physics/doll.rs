@@ -35,7 +35,7 @@ pub(super) fn water(s: &Value) -> Vec<Wet> {
             out.push(Wet {
                 lo,
                 hi: lo + vec3(&f[1]),
-                waves: crate::water::waves::Waves::load(l),
+                waves: crate::water::waves::Waves::load(s, l),
                 current: xyz(&l["current"]),
             });
         }
@@ -363,11 +363,20 @@ pub(super) fn water_forces(
         if waves_only && !pool.waves.enabled() {
             continue;
         }
-        if p.x < pool.lo.x || p.x > pool.hi.x || p.z < pool.lo.z || p.z > pool.hi.z {
+        let outside = p.x < pool.lo.x || p.x > pool.hi.x || p.z < pool.lo.z || p.z > pool.hi.z;
+        let floor = if outside {
+            let Some(y) = pool.waves.land_floor(p) else {
+                continue;
+            };
+            y
+        } else {
+            pool.lo.y
+        };
+        let crest = pool.waves.sample(p, time);
+        if outside && crest.height <= 0.001 {
             continue;
         }
-        let crest = pool.waves.sample(p, time);
-        let d = ((p.y + h).min(pool.hi.y + crest.height) - (p.y - h).max(pool.lo.y)) / (2. * h);
+        let d = ((p.y + h).min(pool.hi.y + crest.height) - (p.y - h).max(floor)) / (2. * h);
         if d > depth {
             depth = d;
             flow = pool.current + crest.current;
@@ -380,5 +389,39 @@ pub(super) fn water_forces(
         v.y -= g * num(&spec["buoyancy"], 1.28) * dt;
         body.set_linvel(v, true);
         body.set_angvel(*body.angvel() * (1. - drag), true);
+    }
+}
+
+#[cfg(test)]
+mod shore_physics {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn dry_land_only_pushes_during_overflow_and_return() {
+        let scene = json!({"groups":[{"wave_barrier":true,"boxes":[[[6,1,0],[1,3,2],0]]}],
+            "liquids":[{"origin":[0,0,0],"size":[4,4,2],"fill":[[[0,0,0],[4,1,2]]],
+            "waves":[{"at":0,"width":2,"height":1,"speed":1}],
+            "flood_land":true,"land_y":1,"reflect_barriers":true}]});
+        let pools = water(&scene);
+        let velocity = |time| {
+            let mut body = RigidBodyBuilder::dynamic()
+                .translation(vector![5., 1.3, 1.])
+                .build();
+            water_forces(
+                &mut body,
+                Vec3::splat(0.25),
+                &pools,
+                -9.81,
+                &Value::Null,
+                time,
+                false,
+            );
+            *body.linvel()
+        };
+        assert_eq!(velocity(2.), Vector::zeros());
+        assert!(velocity(6.).x > 0. && velocity(6.).y > 0.);
+        assert!(velocity(8.).x < 0.);
+        assert_eq!(velocity(10.), Vector::zeros());
     }
 }

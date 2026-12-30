@@ -69,6 +69,7 @@ impl Painter {
             }
         };
         water.waves.deform(&mut self.vertices, t);
+        water.waves.flood_mesh(&mut self.vertices, t);
         if self.vertices.is_empty() {
             return;
         }

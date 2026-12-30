@@ -591,4 +591,22 @@ Run `cargo run --release --locked -- timed-waves.json blast.zip surge.mp4` for [
 - The front starts at the upstream edge of the liquid domain at `at` seconds. Direction uses X and Z. Height and width are in blocks. Speed and horizontal push are in blocks per second. A crest reaches its peak half a width behind the front.
 - Omit period for a single wave. For repeats, period in seconds must be at least width divided by speed. Until gates new launches. Waves already travelling finish their crossing. Independent events add together.
 - Each crest raises the rendered surface and changes the local immersion, vertical velocity and current used by player and quadruped ragdolls. Dynamic physics blocks automatically respond in pools with waves. Set `water` to false on a block to opt out or true to include still pools too. Tune drag and buoyancy per block. Anchored blocks and unreleased rigs remain controlled by the timeline.
-- Use one continuous rectangular fill per wave volume for the closest match. The moving profile is prescribed over the liquid mesh. It does not conserve surge volume, reflect off barriers or flood dry terrain. Rigid bodies can travel beyond the water. All three render modes share the deformation, and finer meshes resolve narrow crests better.
+- Use one continuous rectangular fill per wave volume for the closest match. The moving profile is prescribed over the liquid mesh. It does not conserve surge volume. Flooding and reflection are optional. Rigid bodies can travel beyond the water. All three render modes share the deformation, and finer meshes resolve narrow crests better.
+
+## Shore flooding and barrier reflection
+
+Run `cargo run --release --locked -- shore.json blast.zip shore.mp4` for [the shoreline example](shore.json). Add these settings to a liquid alongside its `waves` array. Both switches default to false.
+
+```json
+{
+  "flood_land": true,
+  "reflect_barriers": true,
+  "flood_distance": 5,
+  "flood_cell": 0.125,
+  "reflection": 0.84
+}
+```
+
+- **Flooding** extends a travelling crest past the fill onto static, axis-aligned ground. Only cells below the local waterline become wet. Loose blocks and released ragdolls feel lift and flow during the crossing. Water recedes with the crest. The default grid extends six blocks past each side with roughly 0.2-block cells. Use `land_y` to override ground detection with a flat height.
+- **Barriers** are static axis-aligned groups marked `"wave_barrier": true` or `"water_solid": true`. Put walls in their own group, separate from the floor. While either switch is on, walls stop transmission. With reflection enabled, a crest makes one reflected pass. The default reflected amplitude and push are 72 percent of the incoming values. Set `reflection` from 0 to 1. With flooding off, the fill edges also reflect.
+- Use a single rectangular fill aligned to the liquid domain. Extend the flood grid far enough to reach the wall. This is a moving surface effect coupled to physics. It does not model pooled runoff, multiple bounces, moving walls or diffraction. The grid is limited to 300,000 cells per liquid.
