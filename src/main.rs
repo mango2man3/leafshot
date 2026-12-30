@@ -23,6 +23,7 @@ mod swaps;
 mod tags;
 mod vanish;
 mod water;
+mod weather;
 mod zfight;
 use glam::{Mat4, Vec3};
 use glow::*;
@@ -418,6 +419,9 @@ fn main() {
         let sun = sun::Sun::new(&gl, &scene["shadows"]);
         let mut deaths = horizon::Deaths::default();
         let mut pixels = vec![0; (w * h * 4) as usize];
+        let mut atmosphere = scene["weather"]
+            .is_object()
+            .then(|| weather::Weather::new(w, h));
         for frame in 0..frames {
             let t = frame as f32 / fps as f32;
             if let Some(w) = &mut physics {
@@ -735,6 +739,9 @@ fn main() {
                         gl.bind_vertex_array(Some(vao));
                         gl.bind_buffer(ARRAY_BUFFER, Some(vbo));
                     }
+                    if let Some(layer) = &mut atmosphere {
+                        layer.capture(&gl);
+                    }
                     if let Some(c) = &mut cards {
                         c.draw(&gl, p, &scene, actors, physics.as_ref(), &effects, t);
                     }
@@ -764,6 +771,9 @@ fn main() {
                 PixelPackData::Slice(&mut pixels),
             );
             assert_eq!(gl.get_error(), NO_ERROR);
+            if let Some(layer) = &atmosphere {
+                layer.draw(&scene, t, &mut pixels);
+            }
             if let Some(z) = &mut scan {
                 z.finish(&mut pixels, frame);
             }
@@ -775,3 +785,4 @@ fn main() {
         }
     }
 }
+
