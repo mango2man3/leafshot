@@ -15,6 +15,7 @@ uniform float skyOffset;
 uniform vec2 lighting;
 
 flat out int tiled;
+flat out int gearPart;
 out vec4 vColor;
 out vec4 vTextureInfo;
 out vec2 vTextureOffset;
@@ -58,6 +59,7 @@ void main() {
 	vTextureOffset = vec2(aTextureOffset.xy) / 16.0;
 	vAtlas = 0.0;
     tiled = int(aTextureOffset.z < 0);
+    gearPart = int(aTextureOffset.z == -2);
     if (aTextureOffset.z > 0) vColor.rgb *= float(aTextureOffset.z) * 0.001;
 	vID = float(id);
 

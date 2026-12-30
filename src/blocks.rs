@@ -35,6 +35,9 @@ impl Block {
             "door" | "gate" => {
                 tr(-self.width / 2., 0., 0.) * Mat4::from_rotation_y(-sign * f * FRAC_PI_2)
             }
+            "piston" => tr(0., f, 0.),
+            "bell" => tr(0., 1.2, 0.) * Mat4::from_rotation_z(sign * f * 0.48),
+            "twist_box" => tr(0., 0.5 + f * 0.52, 0.) * Mat4::from_rotation_y(sign * f * FRAC_PI_2),
             "chest" => tr(0., 0.64, -0.45) * Mat4::from_rotation_x(-f * 1.42),
             "trapdoor" => tr(0., 0., -0.5) * Mat4::from_rotation_x(-f * FRAC_PI_2),
             "plate" => tr(0., -0.07 * f, 0.),
@@ -80,6 +83,27 @@ impl Block {
                 for x in [-w / 2. + 0.04, w / 2. - 0.14] {
                     add([x, 0.12, 0.], [0.1, 0.03, 1.], accent, 1)
                 }
+            }
+            "piston" => {
+                add([-0.5, 0., -0.5], [1., 0.79, 1.], tile, 0);
+                add([-0.5, 0.8, -0.5], [1., 0.2, 1.], accent, 1);
+                add([-0.12, -0.21, -0.12], [0.24, 1.01, 0.24], accent, 1);
+            }
+            "bell" => {
+                for x in [-0.64, 0.51] {
+                    add([x, 0., -0.1], [0.13, 1.22, 0.2], tile, 0);
+                }
+                add([-0.66, 1.22, -0.13], [1.32, 0.14, 0.26], tile, 0);
+                add([-0.07, -0.22, -0.07], [0.14, 0.24, 0.14], accent, 1);
+                add([-0.24, -0.62, -0.24], [0.48, 0.4, 0.48], accent, 1);
+                add([-0.33, -0.75, -0.33], [0.66, 0.13, 0.66], accent, 1);
+                add([-0.08, -0.86, -0.08], [0.16, 0.11, 0.16], tile, 1);
+            }
+            "twist_box" => {
+                add([-0.5, 0., -0.5], [1., 0.5, 1.], tile, 0);
+                add([-0.31, 0.5, -0.31], [0.62, 0.42, 0.62], accent, 0);
+                add([-0.5, 0., -0.5], [1., 0.5, 1.], tile, 1);
+                add([-0.5, 0.06, 0.501], [1., 0.09, 0.02], accent, 1);
             }
             "chest" => {
                 add([-0.5, 0., -0.45], [1., 0.12, 0.9], tile, 0);
@@ -241,7 +265,16 @@ mod tests {
     #[test]
     fn all_parts() {
         for kind in [
-            "chest", "door", "gate", "trapdoor", "button", "lever", "plate",
+            "piston",
+            "bell",
+            "twist_box",
+            "chest",
+            "door",
+            "gate",
+            "trapdoor",
+            "button",
+            "lever",
+            "plate",
         ] {
             let mut b = Blocks::new(
                 &json!({"blocks":[{"kind":kind,"position":[0,0,0],"controller":"pulse"}]}),

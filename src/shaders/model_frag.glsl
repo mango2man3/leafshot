@@ -10,6 +10,20 @@ vec3 localLight(){
  }
  return result;
 }
+uniform vec4 surfaceStyle;
+uniform int emissionMask;
+float fractures(vec2 uv){
+ vec2 p=floor(uv*32.)/8.;
+ vec2 cell=floor(p);
+ float first=100.,second=100.;
+ for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+   vec2 k=cell+vec2(x,y);
+   vec2 delta=k+fract(sin(vec2(dot(k,vec2(21.5,57.4)),dot(k,vec2(72.1,17.3))))*2048.)-p;
+   float d=dot(delta,delta);
+   second=min(second,max(first,d)); first=min(first,d);
+ }
+ return second-first;
+}
 uniform float flash;
 uniform float hurtTint;
 uniform vec3 shadowEye;
@@ -85,6 +99,8 @@ uniform sampler2DArray textures;
 uniform vec4 colorMul[10];
 
 flat in int tiled;
+flat in int gearPart;
+uniform float armorGlint;
 in vec4 vColor;
 in vec4 vTextureInfo;
 in vec2 vTextureOffset;
@@ -114,7 +130,8 @@ void main() {
  vec4 col = atlasTexture();
 	if (col.a <= 0.05) discard;
 	col *= vColor;
-	col.rgb *= vLighting + localLight();
+	vec3 base=col.rgb;
+ col.rgb *= vLighting + localLight();
 	fragColor = col * colorMul[int(vID)];fragColor.rgb=mix(fragColor.rgb,vec3(1.),flash);
  fragColor.rgb=mix(fragColor.rgb,vec3(.33,1.,.91),rim);
  fragColor.rgb=mix(fragColor.rgb,vec3(1.,0.,0.),hurtTint);
@@ -122,4 +139,24 @@ void main() {
  if(sunPass==1 && fragColor.a<.5)discard;
  if(sunPass==2)fragColor.rgb*=sunlight();
  if(footCount>0)fragColor.rgb*=pixelShadow(vLighting.rgb);
+ vec2 st=vTextureOffset/max(vTextureInfo.zw,vec2(1.));
+ if(surfaceStyle.y>0.){
+   float strength=surfaceStyle.y;
+   if(emissionMask>0){
+     int slot=emissionMask-1;
+     vec2 start=vec2(slot%8,slot/8);
+     vec4 mask=texture(textures,vec3((start+clamp(fract(st),.002,.998))/8.,0.));
+     strength*=max(mask.r,max(mask.g,mask.b))*mask.a;
+   }
+   fragColor.rgb=mix(fragColor.rgb,max(base,fragColor.rgb),strength);
+ }
+ float gloss=gearPart==1 ? armorGlint : surfaceStyle.x;
+ if(gloss>0.){
+   float shimmer=pow(max(0.,sin(dot(st,vec2(18.,24.))+surfaceStyle.w*4.)),5.);
+   fragColor.rgb+=vec3(.56,.22,.94)*gloss*(.16+.7*shimmer);
+ }
+ if(surfaceStyle.z>0.){
+   float stage=ceil(surfaceStyle.z*10.)*.1;
+   if(fractures(st)<.22*stage && length(fract(st)-.5)<stage*.82)fragColor.rgb*=.12;
+ }
 }

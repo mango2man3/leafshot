@@ -1,9 +1,13 @@
 mod ai;
+mod armor;
+mod audio;
 mod behavior;
 mod behaviors;
 mod block_logic;
 mod blocks;
+mod border;
 mod cascade;
+mod connected;
 mod effects;
 mod egl;
 mod horizon;
@@ -17,6 +21,7 @@ mod models;
 mod pack;
 mod physics;
 mod physics_logic;
+mod post;
 mod rig;
 mod schem;
 mod screen;
@@ -94,6 +99,12 @@ fn main() {
         "leafshot scene.json pack.zip output.mp4 [--zfight]"
     );
     let mut scene: Value = serde_json::from_slice(&std::fs::read(&args[1]).unwrap()).unwrap();
+    if scene["raft"].is_object() {
+        physics::raft::simulate(&mut scene);
+        if std::env::var_os("RAFT_ONLY").is_some() {
+            return;
+        }
+    }
     let mut vertices = vec![];
     let builds = schem::load(
         &mut scene,
@@ -164,6 +175,7 @@ fn main() {
             }
         }
     }
+    connected::map(&scene, &ranges, &mut vertices);
     let world_count = (vertices.len() / 15) as i32;
     ranges.push(world_count);
     let shadow = world_count + 24;
@@ -198,6 +210,7 @@ fn main() {
             v[3] += (i % 4 * 64) as f32;
             v[4] += (i / 4 % 4 * 64) as f32;
         }
+        armor::mesh(&mut vertices, a, mats.len());
         draws.push((start, (vertices.len() / 15) as i32 - start));
     }
     if let Some(z) = &mut scan {
@@ -388,6 +401,7 @@ fn main() {
             &scene,
             std::path::Path::new(&args[1]).parent().unwrap(),
         );
+        let mut soundtrack = audio::Mix::new(&scene, &args[1], &args[3], frames, fps);
         let mut movie = Command::new("ffmpeg")
             .args([
                 "-loglevel",
@@ -413,7 +427,7 @@ fn main() {
                 "yuv420p",
                 "-movflags",
                 "+faststart",
-                &args[3],
+                soundtrack.video(),
             ])
             .stdin(Stdio::piped())
             .spawn()
@@ -421,10 +435,18 @@ fn main() {
 
         gl.uniform_1_i32(uniform("sunDepth").as_ref(), 2);
         let sun = sun::Sun::new(&gl, &scene["shadows"]);
+        let mut painted = vec![None; mats.len()];
         let mut deaths = horizon::Deaths::default();
         let mut pixels = vec![0; (w * h * 4) as usize];
-        let mut atmosphere = (scene["weather"].is_object() || scene["celestial"].is_object())
-            .then(|| weather::Weather::new(w, h));
+        let mut atmosphere = (scene["weather"].is_object()
+            || scene["celestial"].is_object()
+            || scene["skybox"].is_object()
+            || scene["border"].is_object())
+        .then(|| weather::Weather::new(w, h));
+        if let Some(layer) = &mut atmosphere {
+            layer.skybox =
+                sky::Skybox::load(&scene, std::path::Path::new(&args[1]).parent().unwrap());
+        }
         for frame in 0..frames {
             let t = frame as f32 / fps as f32;
             if let Some(w) = &mut physics {
@@ -450,6 +472,7 @@ fn main() {
             };
             let rendered = deaths.frame(actors, t);
             let actors = rendered.as_ref();
+            soundtrack.frame(&scene, actors, t);
             for (i, track) in timeline.skins.iter().enumerate() {
                 if !track.changed(frame) {
                     continue;
@@ -470,9 +493,29 @@ fn main() {
                     PixelUnpackData::Slice(skin),
                 );
             }
-            for (i, track) in timeline.materials.iter().enumerate() {
-                let s = track.at(frame);
-                if track.changed(frame) || s.animated() {
+            // Trail cells own distinct atlas slots. Only upload a tile on contact.
+            for cell in scene["trail_cells"].as_array().into_iter().flatten() {
+                let slot = cell["slot"].as_u64().unwrap() as usize;
+                if painted[slot].is_some() {
+                    continue;
+                }
+                let actor = &actors[cell["actor"].as_u64().unwrap() as usize];
+                if t < actor["appear"].as_f64().unwrap_or(0.) as f32
+                    || t > actor["hide"].as_f64().unwrap_or(f64::INFINITY) as f32
+                {
+                    continue;
+                }
+                let delta = (track(&actor["position"], t) - vec3(&cell["center"])).abs();
+                if delta.x <= 0.5 && delta.z <= 0.5 && delta.y <= 0.2 {
+                    painted[slot] = Some((cell["tile"].as_u64().unwrap() as usize, frame));
+                }
+            }
+            for (i, material) in timeline.materials.iter().enumerate() {
+                let (source, fresh) = painted[i].map_or((material, false), |(tile, start)| {
+                    (&timeline.materials[tile], start == frame)
+                });
+                let s = source.at(frame);
+                if fresh || source.changed(frame) || s.animated() {
                     let data = s.sample(frame as f64 * 20. / fps as f64);
                     gl.tex_sub_image_3d(
                         target,
@@ -779,12 +822,14 @@ fn main() {
                 layer.draw(&scene, t, &mut pixels);
             }
             screen::apply(&scene, t, &mut pixels);
+            post::apply(&scene, t, &mut pixels);
             if let Some(z) = &mut scan {
                 z.finish(&mut pixels, frame);
             }
             movie.stdin.as_mut().unwrap().write_all(&pixels).unwrap();
         }
         assert!(movie.wait().unwrap().success());
+        soundtrack.finish();
         if let Some(z) = scan {
             z.report(&report, fps, frames);
         }

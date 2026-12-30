@@ -1,5 +1,7 @@
 # Leafshot
 
+[Afterglow scenes and material controls](AFTERGLOW.md) · [Audio](AUDIO.md) · [Skyboxes](SKYBOX.md) · [Post-processing](POST.md) · [Camera](LENS.md) · [Weather](WEATHER.md)
+
 [![Stretch reverses direction as the Rust editor changes turn_direction to −1.0](media/preview.gif)](media/showcase.mp4)
 
 **[Watch the 51-second one-take showcase](media/showcase.mp4)** · [Download MP4](media/showcase.mp4?raw=1)
@@ -67,7 +69,7 @@ A pack change rebinds all materials by their original names and clears prior tex
 
 The example uses original art from examples/gear.rs packaged in gear.zip. The items object maps names to definitions. Give each a png path relative to the scene, or a texture name without extension under textures/item or textures/items and an optional pack path. Without a pack path the initial command-line ZIP is used. Square PNGs up to 256 pixels per side are supported. Transparent pixels define the silhouette. The front and back use the sprite and the exposed pixel edges form side walls. The optional depth is a fraction of image width. Grip coordinates are fractions from the top left, defaulting to the center. Each definition takes one atlas slot.
 
-Each props entry uses an item name or an ascending array of [seconds,name] keys. A null name hides the item. The item is hidden before the first key. For alternate pack versions, declare both textures and switch names explicitly. Block pack swaps do not alter the item catalog. Static PNGs only, without animated item strips, enchantment effects or custom model JSON.
+Each props entry uses an item name or an ascending array of [seconds,name] keys. A null name hides the item. The item is hidden before the first key. For alternate pack versions, declare both textures and switch names explicitly. Block pack swaps do not alter the item catalog. Static PNGs support a glint track on props. Animated item strips and custom item model JSON are unsupported.
 
 Position and rotation tracks follow the regular scene format. Scale is the width of the sprite. Choose one mode per prop.
 
@@ -166,7 +168,7 @@ Context provides a read-only snapshot of XZ positions, actor definitions, radii,
 
 The example mob patrols through a doorway. Its feet trigger a pressure plate, which drives a door, a gate and a lever. A nearby chest opens when it approaches.
 
-Add a top-level blocks array. Each entry has a kind, a fixed position [x,y,z] at the base center, yaw in degrees, and zero-based material indices tile and accent. Button positions are at the rear mounting surface. The supported kinds are door, gate, trapdoor, chest, button, lever and plate. Width controls doors, gates, trapdoors and plates. Doors default to height 2. Set reverse to true to reverse a door or gate swing.
+Add a top-level blocks array. Each entry has a kind, a fixed position [x,y,z] at the base center, yaw in degrees, and zero-based material indices tile and accent. Button positions are at the rear mounting surface. The supported kinds are door, gate, trapdoor, chest, button, lever, plate, piston, bell and twist_box. Width controls doors, gates, trapdoors and plates. Doors default to height 2. Set reverse to true to reverse a door or gate swing.
 
 - Set open to start active. Supply events as ascending [seconds,boolean] pairs to set the persistent state.
 - Set range for proximity and optionally actor for one zero-based actor index. Plates default to a square sensor half the width in each direction. Other sensors use horizontal distance. Hold keeps the block on after the last detection and defaults to 0.35 seconds. Use lowercase keys hold and duration in seconds.

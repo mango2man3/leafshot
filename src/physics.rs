@@ -1,6 +1,7 @@
 mod animal;
 mod doll;
 mod fx;
+pub mod raft;
 // Fixed-step rigid bodies. All distances are blocks and times are seconds.
 use crate::{ai::Brain, cube, rig, track, vec3};
 use glam::{Mat4, Quat, Vec3};

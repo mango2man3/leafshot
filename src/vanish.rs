@@ -90,7 +90,29 @@ pub struct Pass<'a> {
 impl Pass<'_> {
     pub unsafe fn draw(&self, start: i32, count: i32, obj: &Value, rig: bool) {
         let active = self.effects.bind(self.gl, self.program, obj, self.time);
+        let styles = ["glint", "emission", "cracks"]
+            .map(|key| crate::effects::sample(&obj[key], self.time).clamp(0., 1.));
+        let loc = self.gl.get_uniform_location(self.program, "surfaceStyle");
+        self.gl
+            .uniform_4_f32(loc.as_ref(), styles[0], styles[1], styles[2], self.time);
+        if obj["armor"].is_object() {
+            self.gl.uniform_1_f32(
+                self.gl
+                    .get_uniform_location(self.program, "armorGlint")
+                    .as_ref(),
+                crate::effects::sample(&obj["armor"]["glint"], self.time).clamp(0., 1.),
+            );
+        }
+        let mask = self.gl.get_uniform_location(self.program, "emissionMask");
+        if let Some(tile) = obj["emission_mask"].as_u64() {
+            assert!(tile < 64);
+            self.gl.uniform_1_i32(mask.as_ref(), tile as i32 + 1);
+        }
         self.draw_inner(start, count, obj, rig);
+        if obj["emission_mask"].is_u64() {
+            self.gl.uniform_1_i32(mask.as_ref(), 0);
+        }
+        self.gl.uniform_4_f32(loc.as_ref(), 0., 0., 0., 0.);
         if active {
             self.gl.uniform_1_i32(
                 self.gl

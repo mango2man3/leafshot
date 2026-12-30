@@ -97,6 +97,7 @@ impl Roof {
     }
 }
 pub struct Weather {
+    pub skybox: Option<crate::sky::Skybox>,
     depth: Vec<f32>,
     width: i32,
     height: i32,
@@ -104,6 +105,7 @@ pub struct Weather {
 impl Weather {
     pub fn new(w: i32, h: i32) -> Self {
         Self {
+            skybox: None,
             depth: vec![1.; (w * h) as usize],
             width: w,
             height: h,
@@ -125,12 +127,21 @@ impl Weather {
         );
     }
     pub fn draw(&self, scene: &Value, t: f32, pixels: &mut [u8]) {
-        let daylight = if scene["celestial"].is_object() {
-            crate::sky::draw(scene, t, pixels, &self.depth, self.width, self.height);
+        let daylight = if scene["celestial"].is_object() || self.skybox.is_some() {
+            crate::sky::draw(
+                scene,
+                t,
+                pixels,
+                &self.depth,
+                self.width,
+                self.height,
+                self.skybox.as_ref(),
+            );
             crate::sky::daylight(scene, t)
         } else {
             1.
         };
+        crate::border::draw(scene, t, pixels, &self.depth, self.width, self.height);
         let weather = &scene["weather"];
         let intensity = |name: &str| sample(&weather[name], t).clamp(0., 1.);
         let rain = intensity("rain");
