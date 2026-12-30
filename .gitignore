@@ -1,0 +1,4 @@
+/target/
+*.mp4
+*.mp4.zfight.json
+__pycache__/
