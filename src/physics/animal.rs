@@ -219,7 +219,7 @@ impl Animal {
                 body.set_linvel(velocity, true);
                 body.set_angvel(spin, true);
             }
-            doll::water_forces(body, self.half[i], wet, gravity, spec);
+            doll::water_forces(body, self.half[i], wet, gravity, spec, time, false);
         }
     }
 }

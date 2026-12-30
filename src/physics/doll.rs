@@ -25,6 +25,7 @@ pub(super) struct Wet {
     lo: Vec3,
     hi: Vec3,
     current: Vec3,
+    pub(super) waves: crate::water::waves::Waves,
 }
 pub(super) fn water(s: &Value) -> Vec<Wet> {
     let mut out = vec![];
@@ -34,6 +35,7 @@ pub(super) fn water(s: &Value) -> Vec<Wet> {
             out.push(Wet {
                 lo,
                 hi: lo + vec3(&f[1]),
+                waves: crate::water::waves::Waves::load(l),
                 current: xyz(&l["current"]),
             });
         }
@@ -111,7 +113,7 @@ impl Doll {
                 body.set_linvel(v + rv(xyz(&spec["velocity"])), true);
                 body.set_angvel(w + rv(xyz(&spec["spin"])), true);
             }
-            water_forces(body, self.half[i], wet, g, spec);
+            water_forces(body, self.half[i], wet, g, spec, t, false);
         }
     }
 }
@@ -343,20 +345,32 @@ mod tests {
     }
 }
 
-pub(super) fn water_forces(body: &mut RigidBody, half: Vec3, wet: &[Wet], g: f32, spec: &Value) {
+pub(super) fn water_forces(
+    body: &mut RigidBody,
+    half: Vec3,
+    wet: &[Wet],
+    g: f32,
+    spec: &Value,
+    time: f32,
+    waves_only: bool,
+) {
     let p = Vec3::from_slice(body.translation().as_slice());
     let m = mat(body);
     let h = half.dot(Vec3::new(m.x_axis.y, m.y_axis.y, m.z_axis.y).abs());
     let mut depth = 0.;
     let mut flow = Vec3::ZERO;
     for pool in wet {
+        if waves_only && !pool.waves.enabled() {
+            continue;
+        }
         if p.x < pool.lo.x || p.x > pool.hi.x || p.z < pool.lo.z || p.z > pool.hi.z {
             continue;
         }
-        let d = ((p.y + h).min(pool.hi.y) - (p.y - h).max(pool.lo.y)) / (2. * h);
+        let crest = pool.waves.sample(p, time);
+        let d = ((p.y + h).min(pool.hi.y + crest.height) - (p.y - h).max(pool.lo.y)) / (2. * h);
         if d > depth {
             depth = d;
-            flow = pool.current;
+            flow = pool.current + crest.current;
         }
     }
     if depth > 0. {

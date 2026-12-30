@@ -1,5 +1,6 @@
 mod particles;
 mod surface;
+pub(crate) mod waves;
 use crate::{track, vec3};
 use glam::{IVec3, Mat4, Vec3};
 use serde_json::Value;
@@ -92,6 +93,7 @@ enum Engine {
     Smooth(particles::Fluid),
 }
 pub struct Water {
+    waves: waves::Waves,
     engine: Engine,
     tick: u64,
     hz: u64,
@@ -130,6 +132,7 @@ impl Water {
                 };
                 assert!((1..=240).contains(&hz));
                 Self {
+                    waves: waves::Waves::load(s),
                     engine,
                     tick: 0,
                     hz,

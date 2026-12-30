@@ -411,7 +411,7 @@ Add a `ragdoll` object to any humanoid actor. Omit it to preserve legacy animati
 - Release time defaults to zero. Each released body inherits its animation velocity. Optional velocity in blocks per second and spin in radians per second add to that motion.
 - For a partial ragdoll add e.g. `"parts": ["left_arm", "right_arm"]` inside ragdoll. Other supported names are torso, head, left_leg and right_leg. Unselected parts follow animation and can constrain the torso.
 - Omit recover_at to stay dynamic. Otherwise one recovery per actor blends to the current animation tracks, using the original track position as the destination. Blend defaults to 0.65 seconds. Place that destination near the landing and clear of walls. Recovery is a timed transition, without terrain-aware foot placement.
-- Buoyancy and drag use the liquid's initial fill boxes and an optional liquid field `"current": [0.2, 0, 0]` in blocks per second. Overlapping pools use the greatest submerged fraction once. This approximates a pool with a stable waterline. Moving waves and spray particles do not drive lift. With displace enabled, the solvers also receive approximate axis-aligned boxes for each moving body part.
+- Buoyancy and drag use the liquid's initial fill boxes and an optional liquid field `"current": [0.2, 0, 0]` in blocks per second. Overlapping pools use the greatest submerged fraction once. Scheduled waves change the waterline and current. Spray particles do not drive lift. With displace enabled, the solvers also receive approximate axis-aligned boxes for each moving body part.
 
 ## Z-fighting detector
 
@@ -575,4 +575,20 @@ Render the [cow and giraffe pool test](animal-pool.json) with `cargo run --relea
 
 Seven Rapier boxes share six limited joints. The neck connects the torso to the head. Ears and jaws follow the head, and the tail follows the torso. Leave out `parts` for the entire animal or select from `torso`, `neck`, `head`, `front_right`, `front_left`, `back_right`, `back_left`. For a freely moving neck, include its head too. Dimensions follow animation until release and stay fixed during free motion. The recovery blend returns to the authored tracks. Omit `recover_at` to stay dynamic.
 
-Like player rigs, these actors use the original liquid fill boxes for immersion and current. A buoyancy below 1 permits sinking. Above 1, lift can overcome gravity when submerged. Drag damps motion relative to the current. Set `displace` to feed moving limb bounds to the liquid solvers. The feedback approximates displaced volume and does not read local wave heights. This feature applies to built-in quadrupeds, not imported model skeletons.
+Like player rigs, these actors use the original liquid fill boxes for immersion and current. A buoyancy below 1 permits sinking. Above 1, lift can overcome gravity when submerged. Drag damps motion relative to the current. Set `displace` to feed moving limb bounds to the liquid solvers. The feedback approximates displaced volume and uses the scheduled wave field, without sampling particle ripples. This feature applies to built-in quadrupeds, not imported model skeletons.
+
+## Timed waves
+
+Run `cargo run --release --locked -- timed-waves.json blast.zip surge.mp4` for [a pool with two small waves and a large surge](timed-waves.json). Add this field to a filled liquid.
+
+```json
+"waves": [
+  {"at": 0.65, "height": 0.63, "width": 3, "speed": 3.1, "direction": [1,0,0], "period": 2, "until": 2.7, "push": 0.72},
+  {"at": 5.6, "height": 2.6, "width": 4.7, "speed": 3.7, "direction": [1,0,0], "push": 5.6}
+]
+```
+
+- The front starts at the upstream edge of the liquid domain at `at` seconds. Direction uses X and Z. Height and width are in blocks. Speed and horizontal push are in blocks per second. A crest reaches its peak half a width behind the front.
+- Omit period for a single wave. For repeats, period in seconds must be at least width divided by speed. Until gates new launches. Waves already travelling finish their crossing. Independent events add together.
+- Each crest raises the rendered surface and changes the local immersion, vertical velocity and current used by player and quadruped ragdolls. Dynamic physics blocks automatically respond in pools with waves. Set `water` to false on a block to opt out or true to include still pools too. Tune drag and buoyancy per block. Anchored blocks and unreleased rigs remain controlled by the timeline.
+- Use one continuous rectangular fill per wave volume for the closest match. The moving profile is prescribed over the liquid mesh. It does not conserve surge volume, reflect off barriers or flood dry terrain. Rigid bodies can travel beyond the water. All three render modes share the deformation, and finer meshes resolve narrow crests better.

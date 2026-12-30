@@ -341,6 +341,27 @@ impl World {
             }
             for piece in &self.pieces {
                 if let Some(h) = piece.body {
+                    let block = &mut self.bodies[h];
+                    if block.is_dynamic()
+                        && piece.spec["water"] != false
+                        && (piece.spec["water"] == true
+                            || self.wet.iter().any(|pool| pool.waves.enabled()))
+                    {
+                        let size = if piece.spec["size"].is_array() {
+                            vec3(&piece.spec["size"])
+                        } else {
+                            Vec3::ONE
+                        };
+                        doll::water_forces(
+                            block,
+                            size * 0.5,
+                            &self.wet,
+                            self.gravity.y,
+                            &piece.spec,
+                            t,
+                            piece.spec["water"] != true,
+                        );
+                    }
                     crate::physics_logic::tick(
                         &piece.spec,
                         &mut self.bodies[h],
@@ -437,5 +458,33 @@ mod tests {
         assert!(p[0].w_axis.x > 0.);
         assert!(p[1..].iter().any(|m| (m.w_axis.x - 1.4).abs() > 0.6));
         assert!(p.iter().all(|m| m.w_axis.y > 0.2));
+    }
+}
+
+#[cfg(test)]
+mod crest_tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn surge_lifts_and_pushes_free_blocks() {
+        let run = |fps: usize, enabled: bool| {
+            let scene = json!({"groups":[],"actors":[],"physics":{"gravity":0,"blocks":[{"tile":0,"water":enabled,"events":[{"at":0,"action":"place","dynamic":true,"position":[1,1.7,2]}]}]},"liquids":[{"origin":[0,0,0],"size":[10,6,4],"fill":[[[0,0,0],[10,1,4]]],"waves":[{"at":0.5,"speed":2,"height":2,"width":4}]}]});
+            let mut world = World::new(&scene, &mut vec![], &[], &[], 1).unwrap();
+            let mut brain = Brain::new(&scene, &[]);
+            for frame in 0..=fps * 2 {
+                world.advance(&mut brain, &[], &[], frame, fps as u64);
+                if frame == fps {
+                    assert_eq!(
+                        world.bodies[world.pieces[0].body.unwrap()].translation().x,
+                        1.
+                    );
+                }
+            }
+            *world.bodies[world.pieces[0].body.unwrap()].translation()
+        };
+        let p = run(30, true);
+        assert!(p.x > 1.1 && p.y > 1.8);
+        assert_eq!(p, run(60, true));
+        assert_eq!(run(30, false), vector![1., 1.7, 2.]);
     }
 }

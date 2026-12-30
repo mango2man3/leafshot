@@ -68,6 +68,7 @@ impl Painter {
                 true
             }
         };
+        water.waves.deform(&mut self.vertices, t);
         if self.vertices.is_empty() {
             return;
         }
