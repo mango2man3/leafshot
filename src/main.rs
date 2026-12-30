@@ -6,6 +6,7 @@ mod blocks;
 mod cascade;
 mod effects;
 mod egl;
+mod horizon;
 mod images;
 mod items;
 mod leaf_motion;
@@ -415,6 +416,7 @@ fn main() {
 
         gl.uniform_1_i32(uniform("sunDepth").as_ref(), 2);
         let sun = sun::Sun::new(&gl, &scene["shadows"]);
+        let mut deaths = horizon::Deaths::default();
         let mut pixels = vec![0; (w * h * 4) as usize];
         for frame in 0..frames {
             let t = frame as f32 / fps as f32;
@@ -439,6 +441,8 @@ fn main() {
             } else {
                 actors
             };
+            let rendered = deaths.frame(actors, t);
+            let actors = rendered.as_ref();
             for (i, track) in timeline.skins.iter().enumerate() {
                 if !track.changed(frame) {
                     continue;
@@ -492,6 +496,12 @@ fn main() {
             let circles = pixel == true || pixel.is_object();
             let mut footprints = Vec::new();
             if circles {
+                let camera = track(&scene["camera"], t);
+                gl.uniform_3_f32(uniform("shadowEye").as_ref(), camera.x, camera.y, camera.z);
+                gl.uniform_1_i32(
+                    uniform("softContact").as_ref(),
+                    i32::from(pixel["mode"] == "horizon"),
+                );
                 for a in actors {
                     if t < a["appear"].as_f64().unwrap_or(0.) as f32
                         || t > a["hide"].as_f64().unwrap_or(f64::INFINITY) as f32
@@ -587,7 +597,9 @@ fn main() {
                         if circles {
                             break;
                         }
-                        if t < a["appear"].as_f64().unwrap_or(0.) as f32 {
+                        if t < a["appear"].as_f64().unwrap_or(0.) as f32
+                            || t > a["hide"].as_f64().unwrap_or(f64::INFINITY) as f32
+                        {
                             continue;
                         }
                         let mut p = track(&a["position"], t);
@@ -677,7 +689,14 @@ fn main() {
                             upload(i, m);
                         }
                     }
+                    let dying = actor["_dying"] == true;
+                    if dying {
+                        gl.uniform_1_f32(uniform("hurtTint").as_ref(), 0.3);
+                    }
                     pass.draw(*start, *count, actor, true);
+                    if dying {
+                        gl.uniform_1_f32(uniform("hurtTint").as_ref(), 0.0);
+                    }
                 }
                 if !audit && !cast {
                     if let Some(w) = &physics {

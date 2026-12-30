@@ -1,15 +1,27 @@
 in vec3 worldPos;
 uniform float flash;
+uniform float hurtTint;
+uniform vec3 shadowEye;
+uniform bool softContact;
 uniform vec4 feet[64];
 uniform int footCount;
 uniform vec2 pixelStyle;
-float pixelShadow(){
+float pixelShadow(vec3 lighting){
  vec3 normal=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
  if(normal.y<.96)return 1.;
  float shade=0.;
  for(int i=0;i<footCount;i++){
    vec3 d=worldPos-feet[i].xyz;
    if(d.y>.07||d.y< -3.) continue;
+   if(softContact){
+     vec3 offset=feet[i].xyz-shadowEye;
+     float rangeFade=max(0.,1.-dot(offset,offset)/256.);
+     float heightFade=clamp(1.+d.y*.5,0.,1.);
+     float radius=length(d.xz)*2./feet[i].w;
+     float light=clamp(dot(lighting,vec3(.333333)),0.,1.);
+     shade=max(shade,(1.-smoothstep(.12,1.,radius))*rangeFade*heightFade*light);
+     continue;
+   }
    vec2 cell=floor((d.xz/feet[i].w+.5)*pixelStyle.x)+.5;
    float r=length(cell/pixelStyle.x-.5)*2.;
    float ink=r>.99?0.:(r>.86?.56:(r>.66?.85:1.));
@@ -94,8 +106,9 @@ void main() {
 	col.rgb *= vLighting;
 	fragColor = col * colorMul[int(vID)];fragColor.rgb=mix(fragColor.rgb,vec3(1.),flash);
  fragColor.rgb=mix(fragColor.rgb,vec3(.33,1.,.91),rim);
+ fragColor.rgb=mix(fragColor.rgb,vec3(1.,0.,0.),hurtTint);
  if(fx.y==4.)fragColor.a*=1.-fx.x;
  if(sunPass==1 && fragColor.a<.5)discard;
  if(sunPass==2)fragColor.rgb*=sunlight();
- if(footCount>0)fragColor.rgb*=pixelShadow();
+ if(footCount>0)fragColor.rgb*=pixelShadow(vLighting.rgb);
 }

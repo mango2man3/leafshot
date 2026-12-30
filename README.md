@@ -545,3 +545,13 @@ For a floating picture add this top-level scene field.
 - For physical throws set physics_block to the index in physics.blocks and image_only to true on that block. Set the collision box size explicitly. Resizing, fading or hiding the picture leaves its collider unchanged. Remove the body via its physics events.
 - For straight-line pursuit use chase 0 and chase_speed 4. Position at appear is the starting point. Offset [0,1,0] aims above the actor's feet. This visual mode has no pathfinding or collision.
 - Images are transparent planes sorted by center depth. They use world depth but do not cast shadows or participate in z-fighting scans.
+
+## Horizon-style death and soft shadows
+
+Run `cargo run --release --locked -- horizon.json cow.zip contact.mp4`. In [the demo](horizon.json), actor 1 walks into actor 0. The player turns red, falls to one side over 0.625 seconds and disappears one second after contact.
+
+Add `"death": {"on_touch": 1, "distance": 1.02, "vertical_range": 1.0}` to the **victim**. Actor indices start at zero. The trigger checks horizontal distance and vertical separation between actor origins once per rendered frame. Very fast crossings can be missed. For a timed fall use `"death": {"at": 2.5, "angle": -90, "lift": 0.45}`. Either trigger can fire once. Lift is in blocks at unit scale. Use a negative angle to reverse the roll. This visual effect supports animated player and quadruped rigs. Physical ragdoll poses override the rotation. The underlying AI and collision bodies continue simulating.
+
+Set `"pixel_shadow": {"mode": "horizon", "opacity": 0.68}` at scene level for soft projected shadows on upward-facing group and schematic surfaces. They fade with height, light and distance from the camera (16 blocks). Set each actor's `shadow_width` to adjust the diameter. These work alongside Leafshot's directional shadows. Omit the mode for the original pixel circles.
+
+This independent Rust and GLSL implementation references Horizon's [living entity rotations](https://github.com/horizon-rust/horizon/blob/ff5df9285e50fe4b34a5d3206e385dd48dca3f06/crates/horizon-client/src/mobs/render.rs#L1837) and [entity shadows](https://github.com/horizon-rust/horizon/blob/ff5df9285e50fe4b34a5d3206e385dd48dca3f06/crates/horizon-client/src/shadows.rs). Leafshot uses a procedural gradient and its own shadow maps.

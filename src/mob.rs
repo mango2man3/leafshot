@@ -108,6 +108,7 @@ fn dim(a: &Value, name: &str, t: f32, default: [f32; 3]) -> Vec3 {
     d
 }
 pub fn pose(a: &Value, t: f32) -> [Mat4; 10] {
+    let t = crate::horizon::pose_time(a, t);
     let mut m = [Mat4::IDENTITY; 10];
     let b = dim(a, "body", t, [12., 10., 18.]);
     let leg = dim(a, "legs", t, [3., 9., 3.]);

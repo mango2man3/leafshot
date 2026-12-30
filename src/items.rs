@@ -187,6 +187,9 @@ pub fn draw(
         let (parent, scale, pivot) = match mode {
             "hand" => {
                 let a = &actors[obj["actor"].as_u64().unwrap_or(0) as usize];
+                if t > num(&a["hide"], f32::INFINITY) {
+                    continue;
+                }
                 let arm = if obj["hand"] == "left" { 3 } else { 2 };
                 (
                     rig::pose(a, t)[arm] * Mat4::from_translation(Vec3::new(0., -8., 0.)),

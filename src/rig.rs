@@ -101,6 +101,7 @@ fn tr(x: f32, y: f32, z: f32) -> Mat4 {
     Mat4::from_translation(Vec3::new(x, y, z))
 }
 pub fn pose(a: &Value, t: f32) -> [Mat4; 6] {
+    let t = crate::horizon::pose_time(a, t);
     let scale = a["scale"].as_f64().unwrap_or(1.) as f32 / 16.;
     if let Some(p) = a["_physical_pose"].as_array() {
         return std::array::from_fn(|i| {
