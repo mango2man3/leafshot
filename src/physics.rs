@@ -1,3 +1,4 @@
+mod animal;
 mod doll;
 mod fx;
 // Fixed-step rigid bodies. All distances are blocks and times are seconds.
@@ -46,7 +47,8 @@ fn hand(pose: Option<[Mat4; 6]>, e: &Value, actors: &[Value], t: f32) -> Isometr
         Vec3::new(0., -13., 0.)
     };
     let joint = if a["rig"] == "quadruped" {
-        crate::mob::pose(a, t)[2]
+        pose.map(|p| p[2])
+            .unwrap_or_else(|| crate::mob::pose(a, t)[2])
     } else {
         pose.unwrap_or_else(|| rig::pose(a, t))[if e["hand"] == "left" { 3 } else { 2 }]
     };
@@ -63,6 +65,7 @@ struct Piece {
 pub struct World {
     samples: Vec<Vec<(Vec3, Vec3)>>,
     dolls: Vec<doll::Doll>,
+    animals: Vec<animal::Animal>,
     wet: Vec<doll::Wet>,
     fx: fx::Effects,
     pipeline: PhysicsPipeline,
@@ -116,6 +119,7 @@ impl World {
         let mut w = Self {
             samples: vec![],
             dolls: vec![],
+            animals: vec![],
             wet: doll::water(scene),
             fx: fx::Effects::new(scene, out, slots, actors.len()),
             pipeline: PhysicsPipeline::new(),
@@ -158,7 +162,11 @@ impl World {
         }
         for (i, a) in actors.iter().enumerate() {
             if a["ragdoll"].is_object() {
-                w.doll(i, a);
+                if a["rig"] == "quadruped" {
+                    w.animal(i, a);
+                } else {
+                    w.doll(i, a);
+                }
                 continue;
             }
             if a["solid"] == false {

@@ -555,3 +555,24 @@ Add `"death": {"on_touch": 1, "distance": 1.02, "vertical_range": 1.0}` to the *
 Set `"pixel_shadow": {"mode": "horizon", "opacity": 0.68}` at scene level for soft projected shadows on upward-facing group and schematic surfaces. They fade with height, light and distance from the camera (16 blocks). Set each actor's `shadow_width` to adjust the diameter. These work alongside Leafshot's directional shadows. Omit the mode for the original pixel circles.
 
 This independent Rust and GLSL implementation references Horizon's [living entity rotations](https://github.com/horizon-rust/horizon/blob/ff5df9285e50fe4b34a5d3206e385dd48dca3f06/crates/horizon-client/src/mobs/render.rs#L1837) and [entity shadows](https://github.com/horizon-rust/horizon/blob/ff5df9285e50fe4b34a5d3206e385dd48dca3f06/crates/horizon-client/src/shadows.rs). Leafshot uses a procedural gradient and its own shadow maps.
+
+## Quadruped ragdolls and water
+
+Render the [cow and giraffe pool test](animal-pool.json) with `cargo run --release --locked -- animal-pool.json blast.zip pool-test.mp4`. On an actor with `"rig": "quadruped"`, add the following field.
+
+```json
+"ragdoll": {
+  "at": 1.45,
+  "velocity": [0.45, 3.8, 0],
+  "spin": [0.6, 0, -1.65],
+  "buoyancy": 2.1,
+  "drag": 4.3,
+  "displace": true,
+  "recover_at": 6.8,
+  "blend": 1.15
+}
+```
+
+Seven Rapier boxes share six limited joints. The neck connects the torso to the head. Ears and jaws follow the head, and the tail follows the torso. Leave out `parts` for the entire animal or select from `torso`, `neck`, `head`, `front_right`, `front_left`, `back_right`, `back_left`. For a freely moving neck, include its head too. Dimensions follow animation until release and stay fixed during free motion. The recovery blend returns to the authored tracks. Omit `recover_at` to stay dynamic.
+
+Like player rigs, these actors use the original liquid fill boxes for immersion and current. A buoyancy below 1 permits sinking. Above 1, lift can overcome gravity when submerged. Drag damps motion relative to the current. Set `displace` to feed moving limb bounds to the liquid solvers. The feedback approximates displaced volume and does not read local wave heights. This feature applies to built-in quadrupeds, not imported model skeletons.

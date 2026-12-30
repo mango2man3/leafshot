@@ -302,8 +302,19 @@ impl World {
                 )
             }
             for (j, actor) in a.iter().enumerate() {
-                if let Some(doll) = self.dolls.iter().find(|d| d.index == j) {
-                    for h in doll.h {
+                if let Some(handles) = self
+                    .dolls
+                    .iter()
+                    .find(|d| d.index == j)
+                    .map(|d| d.h.as_slice())
+                    .or_else(|| {
+                        self.animals
+                            .iter()
+                            .find(|d| d.index == j)
+                            .map(|d| d.handles.as_slice())
+                    })
+                {
+                    for &h in handles {
                         let b = &mut self.bodies[h];
                         if !b.is_dynamic() {
                             continue;

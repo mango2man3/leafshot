@@ -108,6 +108,13 @@ fn dim(a: &Value, name: &str, t: f32, default: [f32; 3]) -> Vec3 {
     d
 }
 pub fn pose(a: &Value, t: f32) -> [Mat4; 10] {
+    if let Some(parts) = a["_physical_pose"].as_array() {
+        return std::array::from_fn(|i| {
+            Mat4::from_cols_array(&std::array::from_fn(|j| {
+                parts[i][j].as_f64().unwrap() as f32
+            }))
+        });
+    }
     let t = crate::horizon::pose_time(a, t);
     let mut m = [Mat4::IDENTITY; 10];
     let b = dim(a, "body", t, [12., 10., 18.]);

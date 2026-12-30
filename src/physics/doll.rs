@@ -111,29 +111,7 @@ impl Doll {
                 body.set_linvel(v + rv(xyz(&spec["velocity"])), true);
                 body.set_angvel(w + rv(xyz(&spec["spin"])), true);
             }
-            let p = Vec3::from_slice(body.translation().as_slice());
-            let m = mat(body);
-            let h = self.half[i].dot(Vec3::new(m.x_axis.y, m.y_axis.y, m.z_axis.y).abs());
-            let mut depth = 0.;
-            let mut flow = Vec3::ZERO;
-            for pool in wet {
-                if p.x < pool.lo.x || p.x > pool.hi.x || p.z < pool.lo.z || p.z > pool.hi.z {
-                    continue;
-                }
-                let d = ((p.y + h).min(pool.hi.y) - (p.y - h).max(pool.lo.y)) / (2. * h);
-                if d > depth {
-                    depth = d;
-                    flow = pool.current;
-                }
-            }
-            if depth > 0. {
-                let dt = depth / HZ as f32;
-                let drag = 1. - (-num(&spec["drag"], 3.5) * dt).exp();
-                let mut v = *body.linvel() + (rv(flow) - body.linvel()) * drag;
-                v.y -= g * num(&spec["buoyancy"], 1.28) * dt;
-                body.set_linvel(v, true);
-                body.set_angvel(*body.angvel() * (1. - drag), true);
-            }
+            water_forces(body, self.half[i], wet, g, spec);
         }
     }
 }
@@ -206,6 +184,9 @@ impl World {
         self.dolls.push(d);
     }
     pub fn render_poses(&self, a: &mut [Value]) {
+        for d in &self.animals {
+            d.render(&self.bodies, &mut a[d.index]);
+        }
         for d in &self.dolls {
             let pose = d.pose(&self.bodies);
             let p = pose[0].transform_point3(-Vec3::Y * 12.);
@@ -214,9 +195,20 @@ impl World {
         }
     }
     pub fn has_dolls(&self) -> bool {
-        !self.dolls.is_empty()
+        !self.dolls.is_empty() || !self.animals.is_empty()
     }
     pub(super) fn step_dolls(&mut self, a: &[Value], t: f32) {
+        for d in &mut self.animals {
+            d.update(
+                &mut self.bodies,
+                &mut self.colliders,
+                &mut self.joints,
+                &a[d.index],
+                t,
+                &self.wet,
+                self.gravity.y,
+            );
+        }
         for d in &mut self.dolls {
             d.update(&mut self.bodies, &a[d.index], t, &self.wet, self.gravity.y);
         }
@@ -224,21 +216,30 @@ impl World {
 }
 impl World {
     pub(super) fn sample_water(&mut self, actors: &[Value]) {
-        if self.wet.is_empty() || self.dolls.is_empty() {
+        if self.wet.is_empty() || !self.has_dolls() {
             return;
         }
         let mut sample = vec![];
-        for d in &self.dolls {
-            if actors[d.index]["ragdoll"]["displace"] != true {
+        for (index, handles, half) in self
+            .dolls
+            .iter()
+            .map(|d| (d.index, d.h.as_slice(), d.half.as_slice()))
+            .chain(
+                self.animals
+                    .iter()
+                    .map(|d| (d.index, d.handles.as_slice(), d.half.as_slice())),
+            )
+        {
+            if actors[index]["ragdoll"]["displace"] != true {
                 continue;
             }
-            for (i, h) in d.h.iter().enumerate() {
+            for (i, h) in handles.iter().enumerate() {
                 let b = &self.bodies[*h];
                 if !b.is_enabled() {
                     continue;
                 }
                 let m = mat(b);
-                let e = d.half[i];
+                let e = half[i];
                 let extent = (m.x_axis.truncate().abs() * e.x
                     + m.y_axis.truncate().abs() * e.y
                     + m.z_axis.truncate().abs() * e.z)
@@ -263,6 +264,15 @@ impl World {
             .iter()
             .find(|d| d.index == e["actor"].as_u64().unwrap_or(0) as usize)
             .map(|d| d.pose(&self.bodies))
+            .or_else(|| {
+                self.animals
+                    .iter()
+                    .find(|d| d.index == e["actor"].as_u64().unwrap_or(0) as usize)
+                    .map(|d| {
+                        let pose = d.pose(&self.bodies);
+                        from_fn(|i| pose[i])
+                    })
+            })
     }
 }
 #[cfg(test)]
@@ -330,5 +340,31 @@ mod tests {
     fn blast_pushes_active_rig() {
         let s = json!({"physics":{"gravity":0,"blocks":[{"tile":0,"tnt":true,"events":[{"at":0,"action":"place","position":[-2,1,0]},{"at":0.1,"action":"ignite","fuse":0.05}]}]},"groups":[],"actors":[{"ragdoll":{}}]});
         assert!(run(s, 30, 15)[0].w_axis.x > 0.5);
+    }
+}
+
+pub(super) fn water_forces(body: &mut RigidBody, half: Vec3, wet: &[Wet], g: f32, spec: &Value) {
+    let p = Vec3::from_slice(body.translation().as_slice());
+    let m = mat(body);
+    let h = half.dot(Vec3::new(m.x_axis.y, m.y_axis.y, m.z_axis.y).abs());
+    let mut depth = 0.;
+    let mut flow = Vec3::ZERO;
+    for pool in wet {
+        if p.x < pool.lo.x || p.x > pool.hi.x || p.z < pool.lo.z || p.z > pool.hi.z {
+            continue;
+        }
+        let d = ((p.y + h).min(pool.hi.y) - (p.y - h).max(pool.lo.y)) / (2. * h);
+        if d > depth {
+            depth = d;
+            flow = pool.current;
+        }
+    }
+    if depth > 0. {
+        let dt = depth / HZ as f32;
+        let drag = 1. - (-num(&spec["drag"], 3.5) * dt).exp();
+        let mut v = *body.linvel() + (rv(flow) - body.linvel()) * drag;
+        v.y -= g * num(&spec["buoyancy"], 1.28) * dt;
+        body.set_linvel(v, true);
+        body.set_angvel(*body.angvel() * (1. - drag), true);
     }
 }
