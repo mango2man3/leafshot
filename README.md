@@ -1,12 +1,12 @@
 # Leafshot
 
-[![Stretch reverses direction as the Rust editor changes turn to −1.0](media/preview.gif)](media/showcase.mp4)
+[![Stretch reverses direction as the Rust editor changes turn_direction to −1.0](media/preview.gif)](media/showcase.mp4)
 
 **[Watch the 51-second one-take showcase](media/showcase.mp4)** · [Download MP4](media/showcase.mp4?raw=1)
 
 Follow me144 from a treasure chest to a very loud pool entrance. The camera never cuts. A skin swap unlocks a hammer, a cabin assembles block by block, and a long-necked companion follows the action past the gate. Watch the summoned portrait turn into TNT.
 
-At **0:13**, watch the left pane as Stretch circles me144. The giraffe sprints at 0:17, reverses at 0:22, swings wide at 0:27, then slows and closes in. The VS Code-style replay shows the active values from [stretch.rs](src/behaviors/stretch.rs) as edits. The compiled behavior schedules those changes on simulation ticks. The renderer does not recompile Rust during playback.
+The editor slides in only for the five changes to `move_speed`, `turn_direction` and `orbit_radius`. Watch the first edit at **0:16** as Stretch circles me144. The giraffe sprints at 0:17, reverses at 0:22, swings wide at 0:27, then slows and closes in. The VS Code-style replay shows the active values from [stretch.rs](src/behaviors/stretch.rs) as edits. The compiled behavior schedules those changes on simulation ticks. The renderer does not recompile Rust during playback.
 
 The [single scene file](stretch.json) combines timed materials, item animation, a schematic, custom Rust mob behavior, imported models, GLSL effects, particles, rigid bodies, ragdolls and three water simulations. Render the silent animation from the repository root with `cargo run --release --locked -- stretch.json blast.zip take.mp4`. The showcase adds the editor, timing display and sound effects in postproduction.
 
