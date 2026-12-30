@@ -1,4 +1,15 @@
 in vec3 worldPos;
+uniform int lampCount;
+uniform vec4 lampPos[8];
+uniform vec3 lampTint[8];
+vec3 localLight(){
+ vec3 result=vec3(0.);
+ for(int i=0;i<lampCount;i++){
+   float attenuation=max(0.,1.-distance(worldPos,lampPos[i].xyz)/lampPos[i].w);
+   result+=lampTint[i]*attenuation*attenuation;
+ }
+ return result;
+}
 uniform float flash;
 uniform float hurtTint;
 uniform vec3 shadowEye;
@@ -86,7 +97,7 @@ out vec4 fragColor;
 #include lookup_texture
 
 void main() {
-	if(vTextureInfo.x < -1.5){fragColor=vColor*colorMul[int(vID)];if(sunPass==2)fragColor.rgb*=sunlight();return;}
+	if(vTextureInfo.x < -1.5){fragColor=vColor*colorMul[int(vID)];fragColor.rgb*=1.+localLight();if(sunPass==2)fragColor.rgb*=sunlight();return;}
  if(vTextureInfo.x < 0.0){fragColor=vec4(0.06,0.04,0.12,0.42*(1.0-smoothstep(0.17,0.5,length(vTextureOffset/256.0-vec2(0.5)))));return;}
  float rim=0.;
  if(fx.x>=1.)discard;
@@ -103,7 +114,7 @@ void main() {
  vec4 col = atlasTexture();
 	if (col.a <= 0.05) discard;
 	col *= vColor;
-	col.rgb *= vLighting;
+	col.rgb *= vLighting + localLight();
 	fragColor = col * colorMul[int(vID)];fragColor.rgb=mix(fragColor.rgb,vec3(1.),flash);
  fragColor.rgb=mix(fragColor.rgb,vec3(.33,1.,.91),rim);
  fragColor.rgb=mix(fragColor.rgb,vec3(1.,0.,0.),hurtTint);

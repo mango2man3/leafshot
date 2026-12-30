@@ -166,9 +166,9 @@ impl Images {
         fx: &Effects,
         t: f32,
     ) {
-        let view = Mat4::look_at_rh(track(&s["camera"], t), track(&s["target"], t), Vec3::Y);
+        let view = crate::lens::view(s, t);
         let projection = Mat4::perspective_rh_gl(
-            0.85,
+            crate::lens::fov(s, t),
             num(&s["width"], 1.) / num(&s["height"], 1.),
             0.05,
             500.,

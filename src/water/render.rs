@@ -82,11 +82,11 @@ impl Painter {
         let loc = |name| g.get_uniform_location(self.program, name);
         let eye = track(&scene["camera"], t);
         let m = Mat4::perspective_rh_gl(
-            0.85,
+            crate::lens::fov(scene, t),
             val(&scene["width"], 1.) / val(&scene["height"], 1.),
             0.05,
             500.,
-        ) * Mat4::look_at_rh(eye, track(&scene["target"], t), Vec3::Y);
+        ) * crate::lens::view(scene, t);
         g.uniform_matrix_4_f32_slice(loc("vp").as_ref(), false, &m.to_cols_array());
         for (name, c) in [
             ("eye", eye),
@@ -96,7 +96,7 @@ impl Painter {
             g.uniform_3_f32(loc(name).as_ref(), c.x, c.y, c.z);
         }
         g.uniform_1_f32(loc("alpha").as_ref(), water.alpha);
-        g.uniform_1_f32(loc("day").as_ref(), val(&scene["sun"], 1.));
+        g.uniform_1_f32(loc("day").as_ref(), crate::lighting::daylight(scene, t));
         g.uniform_1_i32(loc("smoothSurface").as_ref(), smooth as i32);
         g.uniform_1_i32(loc("cubeStyle").as_ref(), style);
         g.uniform_1_i32(loc("background").as_ref(), 1);

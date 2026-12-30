@@ -1,6 +1,6 @@
 //! Original CPU atmosphere pass for Leafshot. See WEATHER.md for references.
 use crate::{effects::sample, track, vec3};
-use glam::{Mat4, Vec3};
+use glam::{EulerRot, Quat, Vec3};
 use glow::*;
 use serde_json::Value;
 
@@ -16,6 +16,84 @@ fn distance(depth: f32) -> f32 {
 fn blend(pixel: &mut [u8], color: Vec3, alpha: f32) {
     for (channel, target) in pixel.iter_mut().zip(color.to_array()) {
         *channel = (*channel as f32 + (target * 255. - *channel as f32) * alpha) as u8;
+    }
+}
+
+// Test a vertical sky ray against the transformed box, even if its roof
+// is off camera. The outer bounds reject most drops without divisions.
+struct Roof {
+    center: Vec3,
+    extent: Vec3,
+    half_size: Vec3,
+    inverse: Quat,
+    up: Vec3,
+}
+impl Roof {
+    fn collect(scene: &Value, t: f32, floor: f32) -> Vec<Self> {
+        let mut roofs = Vec::new();
+        if scene["weather"]["roofs"] != true {
+            return roofs;
+        }
+        for group in scene["groups"].as_array().into_iter().flatten() {
+            if group["blocks_weather"] == false || crate::vanish::visibility(group, t) <= 0. {
+                continue;
+            }
+            let angles = track(&group["rotation"], t) * std::f32::consts::PI / 180.;
+            let rotation = Quat::from_euler(EulerRot::YXZ, angles.y, angles.x, angles.z);
+            let inverse = rotation.conjugate();
+            let position = track(&group["position"], t);
+            for block in group["boxes"].as_array().into_iter().flatten() {
+                let repeats = if block[3].is_array() {
+                    vec3(&block[3]).as_uvec3().as_vec3()
+                } else {
+                    Vec3::ONE
+                };
+                let size = vec3(&block[1]) * repeats;
+                let center = position + rotation * (vec3(&block[0]) + size * 0.5);
+                let half_size = size.abs() * 0.5;
+                let extent = (rotation * Vec3::X).abs() * half_size.x
+                    + (rotation * Vec3::Y).abs() * half_size.y
+                    + (rotation * Vec3::Z).abs() * half_size.z;
+                if center.y + extent.y > floor && half_size.min_element() > 0. {
+                    roofs.push(Self {
+                        center,
+                        extent,
+                        half_size,
+                        inverse,
+                        up: inverse * Vec3::Y,
+                    });
+                }
+            }
+        }
+        roofs
+    }
+    fn covers(&self, point: Vec3) -> bool {
+        let delta = point - self.center;
+        if delta.y > self.extent.y || delta.x.abs() > self.extent.x || delta.z.abs() > self.extent.z
+        {
+            return false;
+        }
+        let offset = self.inverse * delta;
+        let mut enter = 0_f32;
+        let mut exit = f32::INFINITY;
+        for axis in 0..3 {
+            let slope = self.up[axis];
+            let radius = self.half_size[axis];
+            if slope.abs() < 1e-6 {
+                if offset[axis].abs() > radius {
+                    return false;
+                }
+                continue;
+            }
+            let a = (-radius - offset[axis]) / slope;
+            let b = (radius - offset[axis]) / slope;
+            enter = enter.max(a.min(b));
+            exit = exit.min(a.max(b));
+            if enter > exit {
+                return false;
+            }
+        }
+        true
     }
 }
 pub struct Weather {
@@ -47,6 +125,12 @@ impl Weather {
         );
     }
     pub fn draw(&self, scene: &Value, t: f32, pixels: &mut [u8]) {
+        let daylight = if scene["celestial"].is_object() {
+            crate::sky::draw(scene, t, pixels, &self.depth, self.width, self.height);
+            crate::sky::daylight(scene, t)
+        } else {
+            1.
+        };
         let weather = &scene["weather"];
         let intensity = |name: &str| sample(&weather[name], t).clamp(0., 1.);
         let rain = intensity("rain");
@@ -61,10 +145,10 @@ impl Weather {
         let flash = intensity("flash");
         let wind = sample(&weather["wind"], t);
         let eye = track(&scene["camera"], t);
-        let view = Mat4::look_at_rh(eye, track(&scene["target"], t), Vec3::Y);
+        let view = crate::lens::view(scene, t);
         let inverse = view.inverse();
         let (width, height) = (self.width, self.height);
-        let focal = height as f32 / (2. * 0.425_f32.tan());
+        let focal = height as f32 / (2. * (crate::lens::fov(scene, t) * 0.5).tan());
         let cx = width as f32 * 0.5;
         let cy = height as f32 * 0.5;
         for (i, pixel) in pixels.chunks_exact_mut(4).enumerate() {
@@ -85,7 +169,8 @@ impl Weather {
                         if value < clouds {
                             blend(
                                 pixel,
-                                Vec3::splat(0.99 - value * 0.21),
+                                Vec3::new(0.11, 0.15, 0.26).lerp(Vec3::ONE, daylight)
+                                    * (0.99 - value * 0.21),
                                 (ray.y / focal * 5.).min(0.91),
                             );
                         }
@@ -100,6 +185,10 @@ impl Weather {
             }
         }
         let floor = weather["floor"].as_f64().unwrap_or(0.) as f32;
+        if rain == 0. && snow == 0. {
+            return;
+        }
+        let roofs = Roof::collect(scene, t, floor);
         for (flakes, amount) in [(false, rain), (true, snow)] {
             if amount <= 0. {
                 continue;
@@ -155,6 +244,12 @@ impl Weather {
                         } else {
                             (scale * 0.26).clamp(2., 32.) as i32
                         };
+                        if sy < -length || sy >= height + size {
+                            continue;
+                        }
+                        if roofs.iter().any(|roof| roof.covers(world)) {
+                            continue;
+                        }
                         let color = if flakes {
                             Vec3::ONE
                         } else {
@@ -207,6 +302,40 @@ mod tests {
             assert_ne!(render(&pass, 1.), render(&pass, 1.1));
             pass.depth.fill(0.);
             assert!(render(&pass, 1.).iter().all(|v| *v == 0));
+        }
+    }
+    #[test]
+    fn moving_repeated_roof_and_group_opt_out() {
+        let mut scene = json!({"weather":{"roofs":true},"groups":[{
+          "boxes":[[[0,4,0],[1,1,1],0,[3,1,1]]],
+          "position":[[0,0,0,0],[2,8,0,0]],
+          "rotation":[[0,0,0,0],[2,0,90,0]]
+        }]});
+        let roof = &Roof::collect(&scene, 0., 0.)[0];
+        assert!(roof.covers(Vec3::new(2.5, 0., 0.5)));
+        assert!(!roof.covers(Vec3::new(2.5, 5.2, 0.5)));
+        assert!(!roof.covers(Vec3::new(3.1, 0., 0.5)));
+        let moved = &Roof::collect(&scene, 2., 0.)[0];
+        assert!(!moved.covers(Vec3::new(2.5, 0., 0.5)));
+        assert!(moved.covers(Vec3::new(8.5, 0., -2.5)));
+        let diagonal = &Roof::collect(&scene, 1., 0.)[0];
+        assert!(!diagonal.covers(Vec3::new(4.1, 0., -2.)));
+        scene["groups"][0]["blocks_weather"] = json!(false);
+        assert!(Roof::collect(&scene, 0., 0.).is_empty());
+    }
+    #[test]
+    fn overhead_cover_blocks_precipitation_without_camera_visibility() {
+        let pass = Weather::new(128, 96);
+        for kind in ["rain", "snow"] {
+            let mut scene = json!({"groups":[{"boxes":[[[-25,15,-25],[50,1,50],0]]}],
+                "camera":[[0,0,3,4]], "target":[[0,0,2,0]],"weather":{(kind):1}});
+            let mut open = vec![0; 128 * 96 * 4];
+            pass.draw(&scene, 1., &mut open);
+            assert!(open.iter().any(|value| *value != 0));
+            scene["weather"]["roofs"] = json!(true);
+            let mut sheltered = vec![0; 128 * 96 * 4];
+            pass.draw(&scene, 1., &mut sheltered);
+            assert!(sheltered.iter().all(|value| *value == 0));
         }
     }
     #[test]

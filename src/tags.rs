@@ -148,13 +148,9 @@ impl Tags {
         vertices: &[f32],
         t: f32,
     ) {
-        let view = Mat4::look_at_rh(
-            track(&scene["camera"], t),
-            track(&scene["target"], t),
-            Vec3::Y,
-        );
+        let view = crate::lens::view(scene, t);
         let projection = Mat4::perspective_rh_gl(
-            0.85,
+            crate::lens::fov(scene, t),
             num(&scene["width"], 1.) / num(&scene["height"], 1.),
             0.05,
             500.,

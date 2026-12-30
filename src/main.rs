@@ -10,6 +10,8 @@ mod horizon;
 mod images;
 mod items;
 mod leaf_motion;
+mod lens;
+mod lighting;
 mod mob;
 mod models;
 mod pack;
@@ -17,6 +19,7 @@ mod physics;
 mod physics_logic;
 mod rig;
 mod schem;
+mod sky;
 mod sun;
 mod surface;
 mod swaps;
@@ -419,8 +422,7 @@ fn main() {
         let sun = sun::Sun::new(&gl, &scene["shadows"]);
         let mut deaths = horizon::Deaths::default();
         let mut pixels = vec![0; (w * h * 4) as usize];
-        let mut atmosphere = scene["weather"]
-            .is_object()
+        let mut atmosphere = (scene["weather"].is_object() || scene["celestial"].is_object())
             .then(|| weather::Weather::new(w, h));
         for frame in 0..frames {
             let t = frame as f32 / fps as f32;
@@ -536,6 +538,14 @@ fn main() {
                     gl.uniform_4_f32_slice(uniform("feet[0]").as_ref(), &footprints);
                 }
             }
+            if scene["lens"].is_object() {
+                matrix(
+                    "perspectiveMatrix",
+                    Mat4::perspective_rh_gl(lens::fov(&scene, t), w as f32 / h as f32, 0.05, 500.),
+                );
+            }
+            gl.uniform_1_f32(uniform("skyOffset").as_ref(), lighting::daylight(&scene, t));
+            lighting::bind(&gl, p, &scene, actors, t);
             for pass_id in &[-1, -2, -3, -4, 1, 2, 0] {
                 let cast = *pass_id < 0;
                 if (cast && -pass_id > sun.as_ref().map_or(0, |v| v.layers()))
@@ -558,14 +568,7 @@ fn main() {
                         gl.clear_color(bg.x, bg.y, bg.z, 1.)
                     }
                 }
-                matrix(
-                    "cameraMatrix",
-                    Mat4::look_at_rh(
-                        track(&scene["camera"], t),
-                        track(&scene["target"], t),
-                        Vec3::Y,
-                    ),
-                );
+                matrix("cameraMatrix", crate::lens::view(&scene, t));
                 for (i, obj) in groups.iter().enumerate() {
                     let rot = track(&obj["rotation"], t) * std::f32::consts::PI / 180.;
                     matrix(
@@ -785,4 +788,3 @@ fn main() {
         }
     }
 }
-

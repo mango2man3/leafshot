@@ -17,7 +17,7 @@ Run `cargo run --release --locked -- weather.json demo.zip weather.mp4` from the
 
 Rain, snow, cloud cover and flash accept 0–1 values or linearly interpolated [seconds,value] keys. Wind controls horizontal slant in blocks per second. Fog is exponential density per block of view depth. Wind and fog also accept keys. Floor is a fixed world Y cutoff. Color is the fog RGB tint. Omit weather to skip the pass entirely.
 
-Particles are deterministic and depth tested against the world. Clouds use a drifting sky plane. This is a visual pass after rendering. It can tint overlays and first-person props, has no automatic roof or biome detection, and adds no water to a liquid simulation. Flash brightens the frame without a lightning mesh. The pass reads the depth buffer and uses extra CPU time.
+Particles are deterministic and depth tested against the world. Clouds use a drifting sky plane. This is a visual pass after rendering. It can tint overlays and first-person props, uses [optional roof detection](ROOFS.md) without biome detection, and adds no water to a liquid simulation. Flash brightens the frame without a lightning mesh. The pass reads the depth buffer and uses extra CPU time.
 
 ## Reference
 

@@ -113,16 +113,19 @@ impl Sun {
         let u = |key: &str| g.get_uniform_location(p, key);
         let mut cast_vp = vp;
         if !self.bounds.is_empty() {
-            let camera = Mat4::look_at_rh(
-                crate::track(&s["camera"], t),
-                crate::track(&s["target"], t),
-                Vec3::Y,
-            );
+            let camera = crate::lens::view(s, t);
             let light = Mat4::look_at_rh(Vec3::ZERO, -dir, up);
             let mut near = 0.05;
             for (i, &far) in self.bounds.iter().enumerate() {
-                let fitted =
-                    crate::cascade::fit(camera, light, w as f32 / h as f32, near, far, self.res);
+                let fitted = crate::cascade::fit(
+                    camera,
+                    light,
+                    w as f32 / h as f32,
+                    near,
+                    far,
+                    self.res,
+                    crate::lens::fov(s, t),
+                );
                 if pass == -(i as i32) - 1 {
                     cast_vp = fitted;
                 }
