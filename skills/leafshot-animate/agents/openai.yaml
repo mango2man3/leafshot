@@ -1,0 +1,4 @@
+interface:
+  display_name: "Leafshot Animate"
+  short_description: "Render original voxel animations in Rust with Leafshot"
+  default_prompt: "Use $leafshot-animate to stage, preview and render a short voxel animation."
