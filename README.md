@@ -1,5 +1,7 @@
 # Leafshot
 
+[Open the Cast character builder guide](cast/README.md) · [R15 accessory animation](Pip-R15.json) · [Three-character example](Cast.json)
+
 [Afterglow scenes and material controls](AFTERGLOW.md) · [Audio](AUDIO.md) · [Skyboxes](SKYBOX.md) · [Post-processing](POST.md) · [Camera](LENS.md) · [Weather](WEATHER.md)
 
 [![Stretch reverses direction as the Rust editor changes turn_direction to −1.0](media/preview.gif)](media/showcase.mp4)
