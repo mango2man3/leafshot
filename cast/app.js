@@ -111,7 +111,7 @@ $('save').onclick=async()=>{
  save(glb,'.glb');msg('Saved '+name()+'.glb with '+animations.length+' clips. Save scene to match.')}
  catch(e){msg(e.message);console.error(e)}finally{$('save').disabled=false}
 };
-$('scene').onclick=()=>save(JSON.stringify({width:960,height:720,fps:30,seconds:4,materials:['t0'],sky:[.13,.23,.28],groups:[{boxes:[[[0,-.25,0],[8,.5,8],0]]}],models:[{file:name()+'.glb',clip:$('motion').value,scale:.37,loop:$('motion').value!=='remove',position:[[0,0,0,0]],rotation:[[0,0,-20,0],[4,0,20,0]]}],camera:[[0,0,1.48,3.65]],target:[[0,0,1,0]]},null,2),'.json');
+$('scene').onclick=()=>save(JSON.stringify({width:960,height:720,fps:30,seconds:4,materials:['t0'],sky:[.13,.23,.28],groups:[{boxes:[[[-4,-.55,-4],[8,.5,8],0]]}],models:[{file:name()+'.glb',clip:$('motion').value,scale:.37,loop:$('motion').value!=='remove',position:[[0,0,0,0]],rotation:[[0,0,-20,0],[4,0,20,0]]}],camera:[[0,0,1.72,4.15]],target:[[0,0,1.26,0]]},null,2),'.json');
 $('recipe').onclick=()=>c.isRig?msg('Keep the original ZIP to edit this avatar.'):save(JSON.stringify({spec,ids:$('items').value,user:$('uid').value}),'.look.json');
 $('load').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(!x.spec||typeof x.spec!=='object')throw Error('Invalid look');reset(x.spec);$('uid').value=x.user||'';$('items').value=x.ids||'';if(x.ids)await wear()}catch(e){msg(e.message)}};
 $('avatar').onchange=async e=>{
@@ -185,6 +185,7 @@ local P=game:GetService("Players")
 local M=game:GetService("MarketplaceService")
 local user=${user}
 local d=user>0 and P:GetHumanoidDescriptionFromUserIdAsync(user) or Instance.new("HumanoidDescription")
+${c.cap && user==="0" ? "d.Face = 144075659 -- Roblox Smile" : ""}
 local props={[2]="GraphicTShirt",[8]="HatAccessory",[11]="Shirt",[12]="Pants",[18]="Face",[41]="HairAccessory",[42]="FaceAccessory",[43]="NeckAccessory",[44]="ShouldersAccessory",[45]="FrontAccessory",[46]="BackAccessory",[47]="WaistAccessory"}
 local slots={}
 for _,id in ipairs({${ids.join(',')}}) do

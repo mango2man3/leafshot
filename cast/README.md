@@ -37,3 +37,11 @@ Studio script generates optional Luau for Roblox Studio with the entered user an
 ## Editing
 
 Edit app.js for the main interface, pip.js for the R15 preset, and template.html for the page layout. Restart the helper or rebuild the HTML after editing. The gzip file contains JSON keyed by the source rig and clip paths. The invalid R6 climb download is excluded. Three.js and GLTFExporter are r170. See THREE_LICENSE.txt.
+
+## Pip's face and stage
+
+The Pip Studio script sets HumanoidDescription.Face to Roblox Smile (144075659). A user ID loads that user's face instead. An explicit classic face ID overrides the preset. Studio resolves the asset at runtime. The repo does not include a copy of the catalog texture.
+
+In the browser, select Pip and use **Load Pip face PNG** with a transparent face decal to replace the procedural features in the preview and exported GLB. Select Pip again to reset. The included sample uses the procedural face.
+
+The floor starts at its minimum corner. The 8 by 8 stage is centered around the actor, and the camera leaves room for the cap to rise.

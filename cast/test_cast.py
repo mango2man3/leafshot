@@ -12,6 +12,16 @@ class CastTests(unittest.TestCase):
         self.assertNotIn('>MODULES<', page)
         self.assertNotIn('>SCRIPT<', page)
 
+    def test_pip_stage_and_controls(self):
+        page = build()
+        self.assertIn('id=faceFile', page)
+        self.assertIn('d.Face = 144075659', page)
+        scene = json.loads((ROOT.parent / 'Pip-R15.json').read_text())
+        corner, size, _ = scene['groups'][0]['boxes'][0]
+        for axis in (0, 2):
+            self.assertAlmostEqual(corner[axis] + size[axis] / 2, 0)
+        self.assertLessEqual(corner[1] + size[1], 0)
+
     def test_sample_clips(self):
         for name in ('Pip-R15', 'Cast'):
             scene = json.loads((ROOT.parent / (name + '.json')).read_text())
